@@ -40,16 +40,18 @@ class BasePredictor:
         raise NotImplementedError
 
     def check_items(self, images: Sequence[ImageInput], names: Sequence[str] | None = None,
-                    batch_size: int = 16) -> list[dict[str, Any]]:
+                    batch_size: int = 16, quality_gate: bool | None = None) -> list[dict[str, Any]]:
+        """``quality_gate`` overrides the predictor's photo-quality setting for this call (None = use it)."""
         if names is not None and len(names) != len(images):
             raise ValueError("names must match images")
+        use_quality = self.check_photo_quality if quality_gate is None else quality_gate
         loaded = [load_image(img) for img in images]
         probs = np.zeros((len(loaded), len(self.specs)), dtype=np.float32)
         for start in range(0, len(loaded), batch_size):
             probs[start:start + batch_size] = self.predict_probs(loaded[start:start + batch_size])
         results = []
         for i, (img, p) in enumerate(zip(loaded, probs)):
-            quality = check_quality(img, self.quality_cfg) if self.check_photo_quality else None
+            quality = check_quality(img, self.quality_cfg) if use_quality else None
             name = names[i] if names is not None else (
                 Path(images[i]).name if isinstance(images[i], (str, Path)) else f"item_{i + 1}")
             results.append({"image": name, **item_verdict(p, self.specs, self.thresholds, self.margin, quality)})

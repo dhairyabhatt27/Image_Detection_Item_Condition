@@ -1,0 +1,34 @@
+<!--
+  Label Studio labeling interface for this project.
+  Project > Settings > Labeling Interface > Code: paste this file.
+  Export with Export > JSON, then run scripts/labelstudio_to_csv.py.
+-->
+<View>
+  <Image name="image" value="$image" zoom="true" zoomControl="true"/>
+
+  <Header value="Is the seal / tamper tape / lid intact?"/>
+  <Choices name="sealed" toName="image" choice="single" showInline="true">
+    <Choice value="yes" hotkey="1"/>
+    <Choice value="no" hotkey="2"/>
+    <Choice value="can't tell" hotkey="3"/>
+  </Choices>
+
+  <Header value="Visible leakage, stains or spill?"/>
+  <Choices name="leak" toName="image" choice="single" showInline="true">
+    <Choice value="yes" hotkey="q"/>
+    <Choice value="no" hotkey="w"/>
+    <Choice value="can't tell" hotkey="e"/>
+  </Choices>
+
+  <Header value="Packaging crushed, torn or dented?"/>
+  <Choices name="damaged" toName="image" choice="single" showInline="true">
+    <Choice value="yes" hotkey="a"/>
+    <Choice value="no" hotkey="s"/>
+    <Choice value="can't tell" hotkey="d"/>
+  </Choices>
+
+  <Header value="Multi-item photos only: draw a box around each package"/>
+  <RectangleLabels name="package" toName="image">
+    <Label value="package" hotkey="p"/>
+  </RectangleLabels>
+</View>

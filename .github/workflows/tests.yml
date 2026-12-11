@@ -19,3 +19,15 @@ jobs:
         run: pip install -r requirements.txt
       - name: Run tests
         run: pytest -q
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build API image
+        run: docker build -t itemcheck-api .
+      - name: Smoke test (imports work without PyTorch)
+        run: >
+          docker run --rm --entrypoint python itemcheck-api -c
+          "import importlib.util as u; assert u.find_spec('torch') is None;
+          import itemcheck.api, itemcheck.predictor, onnxruntime, cv2; print('api image ok')"

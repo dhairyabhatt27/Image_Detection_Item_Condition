@@ -33,9 +33,14 @@ itemcheck-train = "itemcheck.train:main"
 itemcheck-evaluate = "itemcheck.evaluate:main"
 itemcheck-predict = "itemcheck.predict:main"
 itemcheck-export = "itemcheck.export:main"
+itemcheck-train-detector = "itemcheck.train_detector:main"
+itemcheck-serve = "itemcheck.api:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+itemcheck = ["static/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

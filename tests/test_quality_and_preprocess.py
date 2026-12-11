@@ -34,6 +34,13 @@ def test_blurry_dark_blank_small_photos_fail():
     assert not check_quality(_textured(100, 120), Q)["ok"]
 
 
+def test_small_sharp_photo_is_not_called_blurry():
+    # Regression: small photos used to be upscaled before the blur check, which blurred them.
+    small = cv2.resize(_textured(), (240, 240), interpolation=cv2.INTER_AREA)
+    r = check_quality(small, Q)
+    assert r["ok"], r
+
+
 def test_letterbox_keeps_aspect_and_pads_center():
     img = np.full((100, 200, 3), 255, np.uint8)
     out = letterbox(img, 64)

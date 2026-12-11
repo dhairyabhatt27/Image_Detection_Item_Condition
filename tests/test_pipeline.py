@@ -74,6 +74,14 @@ def test_predict_and_onnx_match(trained, synthetic):
     meta = json.loads(meta_path.read_text())
     assert meta["input"]["name"] == "image" and meta["output"]["name"] == "probs"
 
+    # The ONNX path (what the Docker image runs) must work without PyTorch installed.
+    code = ("import sys; sys.modules['torch'] = None; sys.path.insert(0, sys.argv[1]);"
+            "from itemcheck.predictor import load_predictor;"
+            "print(load_predictor(sys.argv[2]).check_order([sys.argv[3]])['order_verdict'])")
+    out = subprocess.run([sys.executable, "-c", code, str(ROOT / "src"), str(onnx_path), str(images[0])],
+                         check=True, capture_output=True, text=True)
+    assert out.stdout.strip() in {"DELIVERABLE", "NEEDS_REVIEW", "FLAGGED"}
+
 
 @pytest.mark.skipif(importlib.util.find_spec("multipart") is None or importlib.util.find_spec("httpx") is None,
                     reason="python-multipart / httpx not installed")

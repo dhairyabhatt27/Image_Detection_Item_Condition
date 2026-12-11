@@ -35,8 +35,11 @@ photo(s) ──► quality gate ──► CNN (MobileNetV3 / EfficientNet) ─�
   false alarms as possible.
 * **Three-way decision.** Clear cases get OK or REJECT; borderline ones get **REVIEW**
   so a human looks, instead of the model guessing.
+* **Several items in one photo (optional).** A package detector (Faster R-CNN,
+  MobileNetV3) finds each item. The condition model then checks each crop separately.
 * **Runs anywhere.** Use the PyTorch checkpoint, export to **ONNX** for phones (ONNX
-  Runtime Mobile on Android/iOS) or servers, or call the **FastAPI** REST server.
+  Runtime Mobile on Android/iOS) or servers, or call the **FastAPI** REST server. The
+  server includes a phone-friendly demo page and a small Docker image.
 
 ### Verdicts
 
@@ -124,16 +127,49 @@ python -m itemcheck.predict --zero-shot path/to/photo.jpg
 
 ```powershell
 python -m itemcheck.export --checkpoint runs/v1/best.pt          # -> runs/v1/model.onnx + model.json
-$env:ITEMCHECK_MODEL = "runs/v1/model.onnx"
-uvicorn itemcheck.api:app --host 0.0.0.0 --port 8000              # docs at http://localhost:8000/docs
+python -m itemcheck.api --model runs/v1/model.onnx --host 0.0.0.0 --port 8000
 ```
 
+* **Demo page:** open http://localhost:8000/ and pick or take photos. To try it on a
+  phone, use `http://<your-laptop-IP>:8000/` on the same Wi-Fi, and allow Python
+  through the Windows firewall when asked.
+* **API docs:** http://localhost:8000/docs
+* **From the command line:**
+  ```powershell
+  curl.exe -F "files=@item1.jpg" -F "files=@item2.jpg" http://localhost:8000/check-order
+  ```
+
+**Docker** (serves the ONNX model; the image has no PyTorch, so it stays small):
+
 ```powershell
-curl.exe -F "files=@item1.jpg" -F "files=@item2.jpg" http://localhost:8000/check-order
+docker build -t itemcheck-api .
+docker run -p 8000:8000 -v ${PWD}/runs/v1:/models itemcheck-api
 ```
 
 To use it from the delivery app, either on the phone or through the API, see
 **[docs/APP_INTEGRATION.md](docs/APP_INTEGRATION.md)**.
+
+### 5. Several items in one photo (optional)
+
+1. Draw a box around each package in some multi-item photos. Use Label Studio with
+   [docs/labelstudio_config.xml](docs/labelstudio_config.xml), or write `boxes.csv`
+   (`image,x1,y1,x2,y2`) by hand.
+2. Train the detector. It starts from COCO weights (a one-time download of about 75 MB):
+   ```powershell
+   python -m itemcheck.train_detector --boxes-csv data/boxes.csv --image-root data/box_images --output-dir runs/detector
+   ```
+3. Cut the photos into one crop per package, label the crops, and add them to the
+   condition model's training data. The model then learns what detector crops look like:
+   ```powershell
+   python scripts/crops_from_boxes.py --boxes-csv data/boxes.csv --image-root data/box_images --out data/crops
+   ```
+4. Use the detector together with the condition model:
+   ```powershell
+   python -m itemcheck.predict --model runs/v1/best.pt --detector runs/detector/detector.pt photos/whole_order.jpg
+   python -m itemcheck.api --model runs/v1/best.pt --detector runs/detector/detector.pt
+   ```
+   Each detected item appears as `photo.jpg#1`, `photo.jpg#2`, and so on, with its `box`.
+   A photo with no package found gets `RETAKE`.
 
 ## Configuration
 
@@ -159,12 +195,17 @@ src/itemcheck/
   predictor.py              PyTorch and ONNX predictors
   zero_shot.py              CLIP baseline
   export.py                 ONNX export (verified against PyTorch)
-  api.py                    FastAPI server
+  detect.py                 package detector + multi-item checker
+  train_detector.py         detector training
+  api.py                    FastAPI server (+ demo page in static/)
 scripts/
-  make_synthetic_dataset.py cartoon parcels for smoke tests
+  make_synthetic_dataset.py cartoon parcels for smoke tests (--multi for detector data)
   folders_to_csv.py         sorted folders -> labels.csv
-tests/                      pytest suite (includes a full train -> export -> API run)
-docs/                       data collection guide, app integration guide
+  labelstudio_to_csv.py     Label Studio JSON export -> labels.csv / boxes.csv
+  crops_from_boxes.py       multi-item photos -> one crop per package, for labeling
+tests/                      pytest suite (train -> export -> API, detector, scripts)
+docs/                       data guide, app integration guide, Label Studio config
+Dockerfile                  slim ONNX-only API image
 ```
 
 ## Tests
@@ -173,8 +214,22 @@ docs/                       data collection guide, app integration guide
 pytest
 ```
 
-The suite trains a tiny model on synthetic images on the CPU (under a minute), checks
-that the ONNX export matches PyTorch, and calls the API.
+The suite trains a tiny model and a tiny detector on synthetic images on the CPU (about
+20 seconds). It checks that the ONNX export matches PyTorch and runs without PyTorch
+installed, calls the API, and tests the data scripts. CI also builds the Docker image.
+
+### Results on synthetic data (sanity check only)
+
+The numbers below come from cartoon parcels drawn by the script, so they only show that
+the training works. They say nothing about real photos.
+
+| Run | Held-out test result |
+|---|---|
+| Condition model from scratch, 25 epochs | 71% whole-item accuracy |
+| Condition model from ImageNet weights, 15 epochs | 100% whole-item accuracy |
+| Package detector from scratch, 20 epochs | 100% box precision and recall |
+
+The jump from 71% to 100% is why `pretrained: true` is the default.
 
 ## Measuring "working"
 
@@ -191,10 +246,13 @@ or phone model. The validation numbers are optimistic because thresholds are tun
 
 - [x] Multi-label classifier, quality gate, tuned thresholds, REVIEW band
 - [x] Zero-shot CLIP baseline
-- [x] ONNX export and REST API
+- [x] ONNX export and REST API with a demo page
+- [x] Several items per photo (package detector + per-crop check)
+- [x] Docker image, Label Studio config and converter
 - [ ] Collect and label real delivery photos (see the data guide)
-- [ ] Object detection for several items in one photo, with boxes around leaks and broken seals
-      as evidence. Note: Ultralytics YOLO is AGPL-3.0 and needs a paid license for closed-source
-      commercial apps; torchvision detectors (Apache/BSD) avoid that.
-- [ ] Dockerfile for the API
+- [ ] Boxes around the defect itself (the leak or the broken seal) as evidence
+- [ ] ONNX export of the detector, for running multi-item checks on the phone
 - [ ] TFLite / Core ML export if ONNX Runtime Mobile is not an option
+
+The detector uses torchvision (BSD-3 licence), so it is fine in a closed-source commercial
+app. Ultralytics YOLO is AGPL-3.0 and would need a paid licence for that.

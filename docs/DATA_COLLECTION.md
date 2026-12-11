@@ -83,11 +83,38 @@ restaurant_b/0003.jpg,1,,0,
 * `split` is optional (`train` / `val` / `test`). Leave it blank to split randomly.
   Use it to hold out a whole restaurant, city or week as the test set, which gives the most honest score.
 
-### Option C: Label Studio
+### Option C: Label Studio (best for a team)
 
-For a team, [Label Studio](https://labelstud.io/) works well. Set up an image task with
-three choice groups (`sealed`, `leak`, `damaged`, each yes / no / can't tell), export as
-CSV, and rename the columns to match the format above.
+[Label Studio](https://labelstud.io/) is free and runs on your laptop. It works best in
+its own Python environment.
+
+1. Create a project and paste [labelstudio_config.xml](labelstudio_config.xml) into
+   *Settings > Labeling Interface > Code*. It sets up yes / no / can't tell for each check,
+   with keyboard shortcuts, plus a `package` box tool for multi-item photos.
+2. Import the photos and label them.
+3. Export as **JSON** and convert:
+   ```powershell
+   python scripts/labelstudio_to_csv.py export.json --labels-out data/labels.csv --boxes-out data/boxes.csv
+   ```
+
+## Multi-item photos (optional)
+
+To check several items in one photo, the detector needs photos with a box around every
+package, in `boxes.csv` with one row per package:
+
+```csv
+image,x1,y1,x2,y2
+order7.jpg,34,80,250,300
+order7.jpg,280,95,470,310
+```
+
+* Draw boxes around the **whole package**, including any stain running off it.
+* Label **every** package in the photo. An unlabeled package teaches the detector to ignore packages.
+* About 200 photos is a good start; the detector learns quickly from COCO weights.
+
+Then run `scripts/crops_from_boxes.py` to get one crop per package and label those
+crops for `sealed` / `leak` / `damaged` like normal photos. The condition model then learns
+what detector crops look like.
 
 ## Before training: checklist
 

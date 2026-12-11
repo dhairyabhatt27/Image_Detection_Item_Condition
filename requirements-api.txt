@@ -1,0 +1,10 @@
+# Minimal runtime for serving an exported ONNX model (used by the Dockerfile).
+# No PyTorch needed: training, the .pt predictor and the detector are not included.
+numpy>=1.26
+pillow>=10.0
+opencv-python-headless>=4.9
+pyyaml>=6.0
+onnxruntime>=1.18
+fastapi>=0.110
+uvicorn>=0.29
+python-multipart>=0.0.9

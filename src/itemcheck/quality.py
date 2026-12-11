@@ -11,7 +11,7 @@ from typing import Any
 import cv2
 import numpy as np
 
-_ANALYSIS_WIDTH = 512  # blur is measured at a fixed width so the threshold is resolution-independent
+_ANALYSIS_WIDTH = 512  # large photos are shrunk to this width before measuring blur, so the threshold is stable
 
 
 def check_quality(img_rgb: np.ndarray, cfg: dict[str, Any]) -> dict[str, Any]:
@@ -21,8 +21,11 @@ def check_quality(img_rgb: np.ndarray, cfg: dict[str, Any]) -> dict[str, Any]:
     h, w = img_rgb.shape[:2]
     gray = cv2.cvtColor(img_rgb, cv2.COLOR_RGB2GRAY)
 
-    scale = _ANALYSIS_WIDTH / w
-    small = cv2.resize(gray, (_ANALYSIS_WIDTH, max(1, round(h * scale))), interpolation=cv2.INTER_AREA if scale < 1 else cv2.INTER_LINEAR)
+    # Only shrink, never enlarge: upscaling a small sharp photo would smooth it and make it look blurry.
+    if w > _ANALYSIS_WIDTH:
+        small = cv2.resize(gray, (_ANALYSIS_WIDTH, max(1, round(h * _ANALYSIS_WIDTH / w))), interpolation=cv2.INTER_AREA)
+    else:
+        small = gray
     blur = float(cv2.Laplacian(small, cv2.CV_64F).var())
     brightness = float(gray.mean())
     contrast = float(gray.std())

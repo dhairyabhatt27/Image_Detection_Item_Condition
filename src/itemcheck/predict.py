@@ -3,6 +3,7 @@
     python -m itemcheck.predict --model runs/exp/best.pt photos/order_42/
     python -m itemcheck.predict --model runs/exp/model.onnx item1.jpg item2.jpg
     python -m itemcheck.predict --zero-shot item1.jpg          # no trained model needed
+    python -m itemcheck.predict --model runs/exp/best.pt --detector runs/detector/detector.pt all_items.jpg
 """
 
 from __future__ import annotations
@@ -47,6 +48,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     src = p.add_mutually_exclusive_group(required=True)
     src.add_argument("--model", help="trained .pt checkpoint or exported .onnx")
     src.add_argument("--zero-shot", action="store_true", help="use the CLIP baseline (no training)")
+    p.add_argument("--detector", help="detector.pt: find several items per photo and check each one")
     p.add_argument("--device")
     p.add_argument("--no-quality-check", action="store_true")
     p.add_argument("--json", action="store_true", help="print the full JSON result")
@@ -60,6 +62,9 @@ def main(argv: Sequence[str] | None = None) -> None:
     else:
         from .predictor import load_predictor
         predictor = load_predictor(a.model, device=a.device, check_photo_quality=not a.no_quality_check)
+    if a.detector:
+        from .detect import MultiItemChecker, PackageDetector
+        predictor = MultiItemChecker(PackageDetector(a.detector, device=a.device), predictor)
 
     result = predictor.check_order([str(x) for x in paths])
     if a.out:

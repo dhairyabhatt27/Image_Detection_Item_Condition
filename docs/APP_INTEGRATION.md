@@ -50,6 +50,24 @@ Response fields the app needs:
 | `items[i].reasons` | strings to show the rider |
 | `items[i].checks.<label>.probability` | raw scores, for logging |
 
+With a detector (`--detector` / `ITEMCHECK_DETECTOR`), one photo can contain several
+items. Each detected item becomes its own entry in `items`, with these extra fields:
+
+| Field | Meaning |
+|---|---|
+| `image` | `photo.jpg#1`, `photo.jpg#2`, …, numbered left to right, top to bottom |
+| `photo` | the uploaded photo it came from |
+| `box` | `[x1, y1, x2, y2]` in pixels of the photo (after EXIF rotation), to draw on screen |
+| `detection_score` | how sure the detector is that this is a package |
+
+A photo where no package is found gets `RETAKE` with the reason "No package found in the
+photo". Make sure the number of detected items matches the number of items in the order.
+
+**Deploying:** the [Dockerfile](../Dockerfile) builds a small image that serves an ONNX
+model without PyTorch. Mount the folder that holds `model.onnx` and `model.json` at
+`/models`. Multi-item photos need the PyTorch detector, so run that setup with the full
+requirements rather than the slim image.
+
 Before production, put the API behind your gateway with authentication and HTTPS.
 
 ## Option 2: on the phone with ONNX Runtime Mobile
@@ -104,7 +122,8 @@ The quality gate (`src/itemcheck/quality.py`) is simple to port. On the grayscal
 
 * Mean brightness must be within `[min_brightness, max_brightness]`.
 * Standard deviation must be at least `min_contrast`.
-* Variance of the Laplacian, after resizing to 512 px wide, must be at least `blur_threshold`.
+* Variance of the Laplacian must be at least `blur_threshold`. Measure it after shrinking
+  the image to 512 px wide; leave images that are already narrower at their original size.
 
 The quality limits are in `model.json` under `quality`.
 
