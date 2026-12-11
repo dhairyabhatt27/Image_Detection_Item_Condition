@@ -1,0 +1,60 @@
+# Default configuration for training and inference.
+# Paths are relative to the repository root.
+
+# What the model checks. Each label is one yes/no question about the item.
+#   good_when: present -> the item is fine when this is TRUE  (e.g. it IS sealed)
+#   good_when: absent  -> the item is fine when this is FALSE (e.g. it is NOT leaking)
+labels:
+  - name: sealed
+    good_when: present
+    problem: Seal missing, open or broken
+  - name: leak
+    good_when: absent
+    problem: Leakage or spill visible
+  - name: damaged
+    good_when: absent
+    problem: Packaging crushed, torn or dented
+
+model:
+  # Any timm model name works. mobilenetv3_large_100 is small and fast enough for phones;
+  # efficientnet_b0 is a bit more accurate and a bit slower.
+  name: mobilenetv3_large_100
+  pretrained: true          # start from ImageNet weights (downloaded once by timm)
+  img_size: 320             # images are letterboxed to img_size x img_size
+
+data:
+  labels_csv: data/labels.csv   # see docs/DATA_COLLECTION.md for the format
+  image_root: data/images       # image paths in the CSV are relative to this folder
+  val_fraction: 0.15            # used only when the CSV has no "split" column
+  test_fraction: 0.15
+  num_workers: 2
+
+train:
+  epochs: 30
+  batch_size: 32
+  lr: 0.0003
+  weight_decay: 0.0001
+  freeze_backbone_epochs: 2     # train only the new head first, then fine-tune everything
+  early_stopping_patience: 6
+  amp: true                     # mixed precision on GPU
+  seed: 42
+  output_dir: runs/exp
+
+# Photo quality gate: bad photos get "RETAKE" instead of a guess.
+quality:
+  min_side: 200                 # pixels
+  blur_threshold: 60.0          # variance of Laplacian at 512 px width; lower = blurrier
+  min_brightness: 40            # mean gray level 0-255
+  max_brightness: 230
+  min_contrast: 12              # std of gray level; very low = blank wall / covered lens
+
+decision:
+  # Thresholds are on the probability that there IS a problem for that label.
+  # Training tunes these on the validation set and stores them in the checkpoint.
+  default_threshold: 0.5
+  # Borderline cases give "REVIEW" instead of OK/REJECT. Relative to the threshold: the unsure
+  # band covers this share of the gap between the threshold and 0 (below) and 1 (above).
+  # With threshold 0.5 and 0.3 the band is 0.35-0.65. Set 0 to disable REVIEW.
+  uncertainty_margin: 0.3
+  # When tuning thresholds: catch at least this share of real problems on the validation set.
+  target_problem_recall: 0.95

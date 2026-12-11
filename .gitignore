@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+
+# Data and training outputs (too large / private for git)
+data/*
+!data/README.md
+runs/
+*.pt
+*.pth
+*.onnx
+*.onnx.data
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
